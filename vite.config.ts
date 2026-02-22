@@ -9,14 +9,10 @@ export default defineConfig(({ command, mode }) => ({
     port: 5050,
     strictPort: true,
     cors: true,
-    hmr: command === "serve" ? {
-      host: "localhost",
-      port: 5050,
-      protocol: "ws",
-      overlay: false,
-    } : false,
+    hmr: command === "serve" ? false : false,
     watch: {
       usePolling: true,
+      interval: 1000,
     },
   },
   plugins: [react()],
