@@ -9,11 +9,22 @@ export default defineConfig(({ command, mode }) => ({
     port: 5050,
     strictPort: true,
     cors: true,
-    hmr: command === "serve" ? false : false,
+    hmr: false,
+    middlewareMode: false,
     watch: {
       usePolling: true,
-      interval: 1000,
+      interval: 2000,
+      ignored: ["node_modules", ".git", "dist"],
     },
+  },
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom",
+      "react-router-dom",
+      "@radix-ui/react-dialog",
+      "@tanstack/react-query",
+    ],
   },
   plugins: [react()],
   resolve: {
