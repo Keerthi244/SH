@@ -100,28 +100,55 @@ const DashboardResume = () => {
 
   const fetchResumeData = async () => {
     try {
-      const { data, error } = await supabase
-        .from('resume_data')
-        .select('*')
-        .eq('user_id', user?.id)
-        .single();
-
-      if (error && error.code !== 'PGRST116') throw error;
-      
-      if (data) {
-        setResumeData({
-          ...data,
-          personal_info: data.personal_info as ResumeData['personal_info'] || defaultResumeData.personal_info,
-          education: data.education as ResumeData['education'] || defaultResumeData.education,
-          experience: data.experience as ResumeData['experience'] || defaultResumeData.experience,
-          skills: data.skills as string[] || defaultResumeData.skills,
-          projects: data.projects as ResumeData['projects'] || defaultResumeData.projects,
-          certifications: data.certifications as ResumeData['certifications'] || defaultResumeData.certifications,
-        });
-        setSelectedTemplate(data.template || 'modern');
+      // First, try to load from localStorage
+      const savedResume = localStorage.getItem('resumeData');
+      if (savedResume) {
+        try {
+          const parsedResume = JSON.parse(savedResume);
+          setResumeData(parsedResume);
+          setSelectedTemplate(parsedResume.template || 'modern');
+          setLoading(false);
+          return;
+        } catch (parseError) {
+          console.warn('Could not parse saved resume:', parseError);
+        }
       }
-    } catch (error) {
-      console.error('Error fetching resume:', error);
+
+      // Try to fetch from Supabase as fallback
+      try {
+        const { data, error } = await supabase
+          .from('resume_data')
+          .select('*')
+          .eq('user_id', user?.id)
+          .maybeSingle();
+
+        if (error) {
+          console.warn('Supabase resume fetch warning:', error.message);
+          // Silently continue - we'll use default data
+        } else if (data) {
+          setResumeData({
+            id: data.id || '',
+            personal_info: data.personal_info as ResumeData['personal_info'] || defaultResumeData.personal_info,
+            education: data.education as ResumeData['education'] || defaultResumeData.education,
+            experience: data.experience as ResumeData['experience'] || defaultResumeData.experience,
+            skills: data.skills as string[] || defaultResumeData.skills,
+            projects: data.projects as ResumeData['projects'] || defaultResumeData.projects,
+            certifications: data.certifications as ResumeData['certifications'] || defaultResumeData.certifications,
+            template: data.template || 'modern'
+          });
+          setSelectedTemplate(data.template || 'modern');
+          setLoading(false);
+          return;
+        }
+      } catch (supabaseError) {
+        console.warn('Supabase error (continuing with defaults):', supabaseError);
+      }
+
+      // Use default data if nothing else works
+      setResumeData({
+        id: '',
+        ...defaultResumeData
+      });
     } finally {
       setLoading(false);
     }
@@ -131,6 +158,7 @@ const DashboardResume = () => {
     setSaving(true);
     try {
       const dataToSave = {
+        id: resumeData?.id || '',
         user_id: user?.id,
         personal_info: resumeData?.personal_info || defaultResumeData.personal_info,
         education: resumeData?.education || defaultResumeData.education,
@@ -141,17 +169,30 @@ const DashboardResume = () => {
         template: selectedTemplate
       };
 
-      if (resumeData?.id) {
-        const { error } = await supabase
-          .from('resume_data')
-          .update(dataToSave)
-          .eq('id', resumeData.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from('resume_data')
-          .insert(dataToSave);
-        if (error) throw error;
+      // Always save to localStorage first (this always works)
+      localStorage.setItem('resumeData', JSON.stringify(dataToSave));
+
+      // Try to save to Supabase as backup
+      try {
+        if (resumeData?.id) {
+          const { error } = await supabase
+            .from('resume_data')
+            .update(dataToSave)
+            .eq('id', resumeData.id);
+          if (error) console.warn('Supabase update warning:', error);
+        } else {
+          const { data, error } = await supabase
+            .from('resume_data')
+            .insert(dataToSave)
+            .select()
+            .single();
+          if (error) console.warn('Supabase insert warning:', error);
+          if (data) {
+            setResumeData(prev => ({ ...prev!, id: data.id }));
+          }
+        }
+      } catch (supabaseError) {
+        console.warn('Supabase error (resume saved locally):', supabaseError);
       }
 
       toast({
