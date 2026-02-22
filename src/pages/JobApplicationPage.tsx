@@ -4,11 +4,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ResumeGenerator from "@/components/ResumeGenerator";
+import ATSSkillMatcher from "@/components/ATSSkillMatcher";
 import { Upload, FileText, Sparkles, ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { shouldBeShortlisted } from "@/utils/skillMatching";
+import { sendEmail, generateShortlistEmail } from "@/utils/emailService";
 
 // Mock jobs database to get job details
 const jobsDatabase = [
@@ -17,30 +20,45 @@ const jobsDatabase = [
     title: "Java Full Stack Developer",
     company: "TechCorp Solutions",
     location: "Bangalore",
+    requiredSkills: ["Java", "Spring Boot", "React", "MySQL", "REST APIs", "Git"],
+    preferredSkills: ["Microservices", "Docker", "AWS", "CI/CD"],
+    minExperience: 2,
   },
   {
     id: 2,
     title: "Python Data Engineer",
     company: "DataFlow Analytics",
     location: "Hyderabad",
+    requiredSkills: ["Python", "SQL", "AWS", "ETL", "Data modeling"],
+    preferredSkills: ["Spark", "Kafka", "Docker"],
+    minExperience: 3,
   },
   {
     id: 3,
     title: "Frontend Developer",
     company: "PixelCraft",
     location: "Pune",
+    requiredSkills: ["React", "JavaScript", "CSS", "HTML", "Tailwind"],
+    preferredSkills: ["Next.js", "TypeScript", "Testing libraries"],
+    minExperience: 1,
   },
   {
     id: 4,
     title: "Backend Node.js Developer",
     company: "CloudBridge",
     location: "Chennai",
+    requiredSkills: ["Node.js", "Express", "MongoDB", "REST APIs", "JavaScript"],
+    preferredSkills: ["GraphQL", "Docker", "AWS", "Microservices"],
+    minExperience: 2,
   },
   {
     id: 5,
     title: "DevOps Engineer",
     company: "InfraTech",
     location: "Noida",
+    requiredSkills: ["Docker", "Kubernetes", "AWS", "CI/CD", "Git"],
+    preferredSkills: ["Jenkins", "Terraform", "Python", "Ansible"],
+    minExperience: 2,
   },
 ];
 
@@ -97,6 +115,7 @@ export default function JobApplicationPage() {
 
   const [skillInput, setSkillInput] = useState("");
   const [showResumeGenerator, setShowResumeGenerator] = useState(false);
+  const [showSkillMatcher, setShowSkillMatcher] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -196,13 +215,26 @@ export default function JobApplicationPage() {
       // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 1500));
 
+      // Check if candidate should be shortlisted
+      const yearsOfExp = formData.experience === "experienced" ? parseInt(formData.yearsOfExperience) || 0 : 0;
+      const isShortlisted = shouldBeShortlisted(
+        formData.skills,
+        job.requiredSkills,
+        job.preferredSkills,
+        yearsOfExp,
+        job.minExperience
+      );
+
       // In production, save to Supabase
       const applicationData = {
         jobId: job.id,
         userId: user?.id,
+        jobTitle: job.title,
+        companyName: job.company,
         ...formData,
         appliedAt: new Date().toISOString(),
-        status: "applied",
+        status: isShortlisted ? "shortlisted" : "applied",
+        isShortlisted,
       };
 
       // Save to localStorage (mock storage)
@@ -210,9 +242,29 @@ export default function JobApplicationPage() {
       existingApplications.push(applicationData);
       localStorage.setItem("jobApplications", JSON.stringify(existingApplications));
 
+      // If shortlisted, trigger email notification
+      if (isShortlisted) {
+        const emailTemplate = generateShortlistEmail(
+          formData.fullName,
+          job.title,
+          job.company
+        );
+
+        const emailResult = await sendEmail(formData.email, emailTemplate);
+
+        if (emailResult.success) {
+          console.log("✓ Shortlist email sent successfully to:", formData.email);
+        } else {
+          console.warn("⚠ Failed to send shortlist email:", emailResult.error);
+        }
+      }
+
       toast({
         title: "Application Submitted",
-        description: `You have successfully applied for ${job.title} at ${job.company}`,
+        description: isShortlisted
+          ? `🎉 Congratulations! You are shortlisted for ${job.title} at ${job.company}. An interview link will be sent to your email.`
+          : `You have successfully applied for ${job.title} at ${job.company}`,
+        variant: isShortlisted ? "default" : undefined,
       });
 
       // Redirect to dashboard
@@ -488,6 +540,48 @@ export default function JobApplicationPage() {
                 )}
               </div>
             </motion.div>
+
+            {/* ATS Skill Matcher Section */}
+            {formData.skills.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+                className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl shadow-lg p-8 border-2 border-blue-200"
+              >
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold text-gray-900">ATS Skill Analysis</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowSkillMatcher(!showSkillMatcher)}
+                    className="text-blue-600 hover:text-blue-800 font-semibold transition-colors"
+                  >
+                    {showSkillMatcher ? "Hide" : "View"} Analysis
+                  </button>
+                </div>
+
+                {showSkillMatcher && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <ATSSkillMatcher
+                      candidateSkills={formData.skills}
+                      requiredSkills={job.requiredSkills}
+                      preferredSkills={job.preferredSkills}
+                      yearsOfExperience={
+                        formData.experience === "experienced" ? parseInt(formData.yearsOfExperience) || 0 : 0
+                      }
+                      requiredExperience={job.minExperience}
+                      jobTitle={job.title}
+                      companyName={job.company}
+                    />
+                  </motion.div>
+                )}
+              </motion.div>
+            )}
 
             {/* Resume Section */}
             <motion.div

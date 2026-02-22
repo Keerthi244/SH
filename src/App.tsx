@@ -22,6 +22,10 @@ import StudentAuthPage from "./pages/StudentAuthPage";
 import JobApplicationPage from "./pages/JobApplicationPage";
 import JobApplicationForm from "./pages/JobApplicationForm";
 import InternshipPage from "./pages/Internship";
+import MCQTestPage from "./pages/MCQTestPage";
+import CodingTestPage from "./pages/CodingTestPage";
+import FinalInterviewPage from "./pages/FinalInterviewPage";
+import SelectionResultPage from "./pages/SelectionResultPage";
 
 // Career Application Flow Pages
 import ApplicationEvaluationPage from "./pages/ApplicationEvaluationPage";
@@ -96,7 +100,12 @@ const App = () => (
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/jobs/:jobId" element={<JobDetailPage />} />
             <Route path="/student-auth" element={<StudentAuthPage />} />
+            <Route path="/student-login" element={<StudentAuthPage />} />
             <Route path="/job-application/:jobId" element={<JobApplicationPage />} />
+            <Route path="/mcq-test" element={<MCQTestPage />} />
+            <Route path="/coding-test" element={<CodingTestPage />} />
+            <Route path="/final-interview" element={<FinalInterviewPage />} />
+            <Route path="/selection-result" element={<SelectionResultPage />} />
             <Route path="/internships" element={<InternshipPage />} />
             <Route path="/hr-training" element={<HRTrainingPage />} />
             <Route path="/apply" element={<ApplyPage />} />
