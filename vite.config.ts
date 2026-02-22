@@ -10,6 +10,9 @@ export default defineConfig(({ command, mode }) => ({
     strictPort: true,
     cors: true,
     hmr: command === "serve" ? {
+      host: "localhost",
+      port: 5050,
+      protocol: "ws",
       overlay: false,
     } : false,
     watch: {
