@@ -17,6 +17,7 @@ import AuthPage from "./pages/AuthPage";
 import NotFound from "./pages/NotFound";
 import HRTrainingPage from "./pages/HRTrainingPage";
 import JobsPage from "./pages/jobs"; // Fixed import capitalization
+import JobDetailPage from "./pages/JobDetailPage";
 import JobApplicationForm from "./pages/JobApplicationForm";
 import InternshipPage from "./pages/Internship";
 
@@ -91,6 +92,7 @@ const App = () => (
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/careers" element={<CareersPage />} />
             <Route path="/jobs" element={<JobsPage />} />
+            <Route path="/jobs/:jobId" element={<JobDetailPage />} />
             <Route path="/internships" element={<InternshipPage />} />
             <Route path="/hr-training" element={<HRTrainingPage />} />
             <Route path="/apply" element={<ApplyPage />} />
