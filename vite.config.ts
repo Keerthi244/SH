@@ -3,15 +3,15 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
 // https://vitejs.dev/config/
-export default defineConfig(({}) => ({
+export default defineConfig(({ command, mode }) => ({
   server: {
     host: "0.0.0.0",
     port: 5050,
     strictPort: true,
     cors: true,
-    hmr: {
+    hmr: command === "serve" ? {
       overlay: false,
-    },
+    } : false,
     watch: {
       usePolling: true,
     },
