@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Download, Share2, Edit2, X, Sparkles, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { generateResumePDF } from "@/utils/resumePDF";
 
 interface ResumeData {
   name: string;
@@ -22,7 +24,6 @@ interface ATSScore {
 interface ResumeGeneratorProps {
   data: ResumeData;
   onClose: () => void;
-  onDownload: () => void;
 }
 
 // Calculate ATS Score
@@ -107,14 +108,43 @@ const calculateATSScore = (data: ResumeData): ATSScore => {
 export default function ResumeGenerator({
   data,
   onClose,
-  onDownload,
 }: ResumeGeneratorProps) {
   const [atsScore, setATSScore] = useState<ATSScore | null>(null);
   const [activeTab, setActiveTab] = useState<"preview" | "ats">("preview");
+  const [downloading, setDownloading] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     setATSScore(calculateATSScore(data));
   }, [data]);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const result = await generateResumePDF(data);
+      if (result.success) {
+        toast({
+          title: "Resume Downloaded",
+          description: "Your professional resume has been downloaded successfully",
+        });
+      } else {
+        toast({
+          title: "Download Failed",
+          description: result.message,
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Error downloading resume:', error);
+      toast({
+        title: "Download Failed",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   if (!atsScore) return null;
 
@@ -550,13 +580,16 @@ export default function ResumeGenerator({
           transition={{ delay: 0.7 }}
           className="sticky bottom-0 border-t bg-gray-50 p-6 flex gap-4"
         >
-          <Button
-            onClick={onDownload}
-            className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:shadow-lg gap-2"
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleDownload}
+            disabled={downloading}
+            className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:shadow-lg text-white font-semibold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4" />
-            Download Resume (PDF)
-          </Button>
+            {downloading ? "Generating PDF..." : "Download Resume (PDF)"}
+          </motion.button>
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
