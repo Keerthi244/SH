@@ -216,7 +216,7 @@ export default function JobApplicationPage() {
       });
 
       // Redirect to dashboard
-      navigate("/student-dashboard");
+      navigate("/dashboard");
     } catch (error) {
       toast({
         title: "Submission Failed",
