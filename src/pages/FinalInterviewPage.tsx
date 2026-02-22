@@ -113,32 +113,50 @@ const FinalInterviewPage = () => {
     }
   };
 
-  const calculateFinalScore = (): number => {
+  const calculateCombinedFinalScore = (): number => {
     const mcqResult = JSON.parse(localStorage.getItem('mcqTestResult') || '{}');
     const codingResult = JSON.parse(localStorage.getItem('codingTestResult') || '{}');
 
     const mcqScore = mcqResult.score || 75;
     const codingScore = codingResult.score || 75;
     const interviewScore = Math.round(
-      (scores.technicalScore * 0.4 + 
-       scores.behavioralScore * 0.3 + 
-       scores.communicationScore * 0.2 + 
+      (scores.technicalScore * 0.4 +
+       scores.behavioralScore * 0.3 +
+       scores.communicationScore * 0.2 +
        scores.confidenceScore * 0.1) / 100 * 100
     );
 
-    // Weighted average: MCQ 20%, Coding 40%, Interview 40%
-    return Math.round((mcqScore * 0.2 + codingScore * 0.4 + interviewScore * 0.4));
+    // Use the final selection logic
+    const finalScore = calculateFinalScore({
+      mcqScore,
+      codingScore,
+      interviewScore,
+    });
+
+    return finalScore;
   };
 
   const handleSubmitInterview = async () => {
-    const final = calculateFinalScore();
+    const final = calculateCombinedFinalScore();
     setFinalScore(final);
     setSubmitted(true);
 
-    localStorage.setItem('finalScore', JSON.stringify({
+    localStorage.setItem('interviewScore', JSON.stringify({
       score: final,
       completedAt: new Date().toISOString(),
     }));
+
+    // Get all scores and apply selection logic
+    const mcqResult = JSON.parse(localStorage.getItem('mcqTestResult') || '{}');
+    const codingResult = JSON.parse(localStorage.getItem('codingTestResult') || '{}');
+
+    const selectionResult = getSelectionResult({
+      mcqScore: mcqResult.score,
+      codingScore: codingResult.score,
+      interviewScore: final,
+    });
+
+    saveCandidateStatus(selectionResult);
 
     toast({
       title: 'Interview Completed!',
@@ -147,7 +165,7 @@ const FinalInterviewPage = () => {
     });
 
     setTimeout(() => {
-      if (final >= 90) {
+      if (selectionResult.selected) {
         handleSelection(final);
       } else {
         handleRejection(final);
