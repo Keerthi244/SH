@@ -85,9 +85,10 @@ const DashboardPlacement = () => {
   useEffect(() => {
     if (user) {
       fetchData();
+    } else {
+      // If no user, still load localStorage applications
+      loadLocalStorageApplications();
     }
-    // Also load applications from localStorage (new job application flow)
-    loadLocalStorageApplications();
   }, [user]);
 
   const loadLocalStorageApplications = () => {
@@ -142,7 +143,24 @@ const DashboardPlacement = () => {
         .select('*')
         .eq('user_id', user?.id);
 
-      setApplications(applicationsData || []);
+      // Also load applications from localStorage
+      const savedApplications = JSON.parse(localStorage.getItem("jobApplications") || "[]");
+      const convertedApps = savedApplications.map((app: any) => ({
+        id: app.jobId + '-' + app.appliedAt, // Generate unique ID
+        job_id: app.jobId.toString(),
+        status: app.status || 'applied',
+        applied_at: app.appliedAt,
+        interview_date: null,
+        from_localStorage: true // Mark as from localStorage
+      }));
+
+      // Merge both sources, removing duplicates
+      const allApplications = [...(applicationsData || []), ...convertedApps];
+      const uniqueApplications = allApplications.filter((app, index, self) =>
+        index === self.findIndex(a => a.job_id === app.job_id)
+      );
+
+      setApplications(uniqueApplications);
 
       // Fetch skill matches
       const { data: matchesData } = await supabase
