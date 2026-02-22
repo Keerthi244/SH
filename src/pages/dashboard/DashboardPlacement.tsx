@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Briefcase, 
-  MapPin, 
+import {
+  Briefcase,
+  MapPin,
   DollarSign,
   Search,
   Loader2,
@@ -19,9 +19,21 @@ import {
   Bell,
   Calendar,
   Star,
-  Filter
+  Filter,
+  ArrowRight
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+
+// Mock jobs database from new job application flow
+const mockJobsDatabase = [
+  { id: 1, title: "Java Full Stack Developer", company: "TechCorp Solutions", location: "Bangalore" },
+  { id: 2, title: "Python Data Engineer", company: "DataFlow Analytics", location: "Hyderabad" },
+  { id: 3, title: "Frontend Developer", company: "PixelCraft", location: "Pune" },
+  { id: 4, title: "Backend Node.js Developer", company: "CloudBridge", location: "Chennai" },
+  { id: 5, title: "DevOps Engineer", company: "InfraTech", location: "Noida" },
+  { id: 6, title: "HR Recruiter", company: "PeopleFirst HR", location: "Chennai" },
+  { id: 7, title: "HR Generalist", company: "WorkCulture Pvt Ltd", location: "Bangalore" },
+];
 
 interface Job {
   id: string;
@@ -73,8 +85,38 @@ const DashboardPlacement = () => {
   useEffect(() => {
     if (user) {
       fetchData();
+    } else {
+      // If no user, still load localStorage applications
+      loadLocalStorageApplications();
     }
   }, [user]);
+
+  const loadLocalStorageApplications = () => {
+    try {
+      const savedApplications = JSON.parse(localStorage.getItem("jobApplications") || "[]");
+      // Convert localStorage applications to the Application format
+      const convertedApps = savedApplications.map((app: any) => ({
+        id: app.jobId + '-' + Date.now(), // Generate unique ID
+        job_id: app.jobId.toString(),
+        status: app.status || 'applied',
+        applied_at: app.appliedAt,
+        interview_date: null,
+        from_localStorage: true // Mark as from localStorage
+      }));
+
+      // Merge with existing applications
+      setApplications((existing) => {
+        const merged = [...existing, ...convertedApps];
+        // Remove duplicates based on job_id
+        const uniqueApps = merged.filter((app, index, self) =>
+          index === self.findIndex(a => a.job_id === app.job_id)
+        );
+        return uniqueApps;
+      });
+    } catch (error) {
+      console.error('Error loading localStorage applications:', error);
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -95,13 +137,30 @@ const DashboardPlacement = () => {
         employer: j.employer as Job['employer']
       })));
 
-      // Fetch user applications
+      // Fetch user applications from Supabase
       const { data: applicationsData } = await supabase
         .from('job_applications')
         .select('*')
         .eq('user_id', user?.id);
 
-      setApplications(applicationsData || []);
+      // Also load applications from localStorage
+      const savedApplications = JSON.parse(localStorage.getItem("jobApplications") || "[]");
+      const convertedApps = savedApplications.map((app: any) => ({
+        id: app.jobId + '-' + app.appliedAt, // Generate unique ID
+        job_id: app.jobId.toString(),
+        status: app.status || 'applied',
+        applied_at: app.appliedAt,
+        interview_date: null,
+        from_localStorage: true // Mark as from localStorage
+      }));
+
+      // Merge both sources, removing duplicates
+      const allApplications = [...(applicationsData || []), ...convertedApps];
+      const uniqueApplications = allApplications.filter((app, index, self) =>
+        index === self.findIndex(a => a.job_id === app.job_id)
+      );
+
+      setApplications(uniqueApplications);
 
       // Fetch skill matches
       const { data: matchesData } = await supabase
@@ -416,34 +475,88 @@ const DashboardPlacement = () => {
               <CardContent className="py-16 text-center">
                 <Send className="h-16 w-16 mx-auto mb-4 text-muted-foreground/50" />
                 <h3 className="text-lg font-semibold mb-2">No Applications Yet</h3>
-                <p className="text-muted-foreground">Start applying to jobs to track them here</p>
+                <p className="text-muted-foreground mb-4">Start applying to jobs to track them here</p>
+                <Button>
+                  <ArrowRight className="h-4 w-4 mr-2" />
+                  Browse Jobs
+                </Button>
               </CardContent>
             </Card>
           ) : (
             <div className="space-y-4">
               {applications.map(application => {
-                const job = jobs.find(j => j.id === application.job_id);
+                // Try to find job from Supabase
+                let job = jobs.find(j => j.id === application.job_id);
+
+                // If not found, check localStorage jobs
+                if (!job && application.from_localStorage) {
+                  const mockJob = mockJobsDatabase.find(j => j.id.toString() === application.job_id);
+                  if (mockJob) {
+                    job = {
+                      id: mockJob.id.toString(),
+                      title: mockJob.title,
+                      description: null,
+                      requirements: null,
+                      skills: [],
+                      experience_min: 0,
+                      experience_max: null,
+                      salary_min: null,
+                      salary_max: null,
+                      location: mockJob.location,
+                      job_type: 'Full-time',
+                      posted_at: new Date().toISOString(),
+                      employer: {
+                        id: '0',
+                        company_name: mockJob.company,
+                        company_logo: null,
+                        industry: null,
+                      }
+                    } as Job;
+                  }
+                }
+
                 if (!job) return null;
+
                 return (
-                  <Card key={application.id} className="shadow-card">
+                  <Card key={application.id} className="shadow-card hover:shadow-card-hover transition-shadow border-l-4 border-blue-600">
                     <CardContent className="pt-6">
-                      <div className="flex items-center justify-between">
-                        <div className="flex gap-4">
-                          <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center">
-                            <Building2 className="h-6 w-6 text-muted-foreground" />
+                      <div className="flex flex-col md:flex-row items-start md:items-center md:justify-between gap-4">
+                        <div className="flex gap-4 flex-1">
+                          <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                            {job.employer?.company_logo ? (
+                              <img
+                                src={job.employer.company_logo}
+                                alt={job.employer.company_name}
+                                className="w-full h-full object-cover rounded-lg"
+                              />
+                            ) : (
+                              <Briefcase className="h-6 w-6 text-blue-600" />
+                            )}
                           </div>
-                          <div>
-                            <h3 className="font-semibold">{job.title}</h3>
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">{job.title}</h3>
                             <p className="text-sm text-muted-foreground">
-                              {job.employer?.company_name} • Applied on {new Date(application.applied_at).toLocaleDateString('en-IN')}
+                              {job.employer?.company_name}
                             </p>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              {job.location && (
+                                <Badge variant="outline" className="text-xs">
+                                  <MapPin className="h-3 w-3 mr-1" />
+                                  {job.location}
+                                </Badge>
+                              )}
+                              <Badge variant="outline" className="text-xs">
+                                Applied on {new Date(application.applied_at).toLocaleDateString('en-IN')}
+                              </Badge>
+                            </div>
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-2">
                           {getStatusBadge(application.status)}
                           {application.interview_date && (
-                            <p className="text-sm text-primary">
-                              Interview: {new Date(application.interview_date).toLocaleDateString('en-IN')}
+                            <p className="text-sm text-primary font-semibold">
+                              <Calendar className="h-4 w-4 mr-1 inline" />
+                              {new Date(application.interview_date).toLocaleDateString('en-IN')}
                             </p>
                           )}
                         </div>

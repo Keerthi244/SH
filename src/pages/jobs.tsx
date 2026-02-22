@@ -558,14 +558,14 @@ export default function JobsPage() {
                         </div>
                       </div>
 
-                      {/* Apply Button */}
+                      {/* View Description Button */}
                       <motion.button
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
-                        onClick={() => navigate(`/job-apply?role=${encodeURIComponent(job.title)}`)}
+                        onClick={() => navigate(`/jobs/${job.id}`)}
                         className="bg-gradient-to-r from-blue-600 to-blue-800 text-white font-bold px-8 py-3 rounded-xl hover:shadow-lg transition-all duration-300 whitespace-nowrap"
                       >
-                        Apply Now
+                        View Description
                       </motion.button>
                     </div>
                   </motion.div>

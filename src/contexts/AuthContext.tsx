@@ -24,8 +24,49 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Simple in-memory user database (in production, this would be a backend)
-const users: Record<string, { password: string; fullName: string; mobile: string | null }> = {};
+// Helper function to get users database from localStorage
+const getUsersDatabase = (): Record<string, { password: string; fullName: string; mobile: string | null; id: string }> => {
+  try {
+    const stored = localStorage.getItem('usersDatabase');
+    return stored ? JSON.parse(stored) : {};
+  } catch (error) {
+    console.error('Error reading users database:', error);
+    return {};
+  }
+};
+
+// Helper function to save users database to localStorage
+const saveUsersDatabase = (users: Record<string, any>) => {
+  try {
+    localStorage.setItem('usersDatabase', JSON.stringify(users));
+  } catch (error) {
+    console.error('Error saving users database:', error);
+  }
+};
+
+// Initialize demo users for testing
+const initializeDemoUsers = () => {
+  const users = getUsersDatabase();
+
+  // Only initialize if database is empty
+  if (Object.keys(users).length === 0) {
+    const demoUsers = {
+      'jkeerthi507@gmail.com': {
+        id: 'user-1',
+        password: '123456',
+        fullName: 'Keerthi',
+        mobile: '9876543210',
+      },
+      'test@example.com': {
+        id: 'user-2',
+        password: 'password123',
+        fullName: 'Test User',
+        mobile: '9876543211',
+      },
+    };
+    saveUsersDatabase(demoUsers);
+  }
+};
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SimpleUser | null>(null);
@@ -35,6 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [emailVerified, setEmailVerified] = useState(true);
 
   useEffect(() => {
+    // Initialize demo users on first load
+    initializeDemoUsers();
+
     // Check Supabase session first
     const checkSupabaseSession = async () => {
       try {
@@ -130,20 +174,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string, mobile?: string) => {
     try {
+      const users = getUsersDatabase();
+
       // Check if user already exists
       if (users[email]) {
         return { error: new Error('Email already registered') };
       }
 
-      // Create user
+      const userId = Math.random().toString(36).substr(2, 9);
+
+      // Create user in database
       users[email] = {
         password,
         fullName,
         mobile: mobile || null,
+        id: userId,
       };
 
+      // Save to localStorage
+      saveUsersDatabase(users);
+
       const newUser: SimpleUser = {
-        id: Math.random().toString(36).substr(2, 9),
+        id: userId,
         email,
         fullName,
         mobile: mobile || null,
@@ -163,6 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     try {
+      const users = getUsersDatabase();
       const userData = users[email];
 
       if (!userData || userData.password !== password) {
@@ -170,7 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const currentUser: SimpleUser = {
-        id: Math.random().toString(36).substr(2, 9),
+        id: userData.id,
         email,
         fullName: userData.fullName,
         mobile: userData.mobile,
